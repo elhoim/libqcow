@@ -1316,7 +1316,7 @@ int libqcow_internal_file_open_read(
 		}
 		number_of_level2_table_bits = internal_file->file_header->number_of_cluster_block_bits - 3;
 
-		internal_file->offset_bit_mask           = 0x3ffffffffffffffeULL;
+		internal_file->offset_bit_mask           = 0x3fffffffffffffffULL;
 		internal_file->compression_flag_bit_mask = (uint64_t) 1UL << 62;
 		internal_file->compression_bit_shift     = 62 - ( internal_file->file_header->number_of_cluster_block_bits - 8 );
 		internal_file->sparse_flag_bit_mask      = 0x0000000000000001ULL;
@@ -2141,8 +2141,10 @@ int libqcow_internal_file_get_cluster_block_offset(
 #endif
 		safe_cluster_block_flags |= LIBQCOW_CLUSTER_BLOCK_FLAG_IS_COMPRESSED;
 	}
-	if( ( internal_file->sparse_flag_bit_mask != 0 )
-	 && ( ( safe_cluster_block_offset & internal_file->sparse_flag_bit_mask ) != 0 ) )
+	/* The sparse flag is only defined for uncompressed cluster blocks, for
+	 * compressed cluster blocks the corresponding bit is part of the offset
+	 */
+	else if( ( safe_cluster_block_offset & internal_file->sparse_flag_bit_mask ) != 0 )
 	{
 #if defined( HAVE_DEBUG_OUTPUT )
 		if( libcnotify_verbose != 0 )
