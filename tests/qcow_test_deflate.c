@@ -3140,6 +3140,613 @@ on_error:
 	return( 0 );
 }
 
+/* Appends bits to a deflate stream, least significant bit first
+ */
+void qcow_test_deflate_append_bits(
+      uint8_t *data,
+      size_t *bit_offset,
+      uint32_t value,
+      uint8_t number_of_bits )
+{
+	uint8_t bit_index = 0;
+
+	for( bit_index = 0;
+	     bit_index < number_of_bits;
+	     bit_index++ )
+	{
+		data[ *bit_offset / 8 ] |= (uint8_t) ( ( ( value >> bit_index ) & 1 ) << ( *bit_offset % 8 ) );
+
+		*bit_offset += 1;
+	}
+}
+
+/* Appends a Huffman code to a deflate stream, most significant bit first
+ */
+void qcow_test_deflate_append_code(
+      uint8_t *data,
+      size_t *bit_offset,
+      uint32_t code,
+      uint8_t number_of_bits )
+{
+	while( number_of_bits > 0 )
+	{
+		number_of_bits--;
+
+		qcow_test_deflate_append_bits(
+		 data,
+		 bit_offset,
+		 code >> number_of_bits,
+		 1 );
+	}
+}
+
+/* Decompresses data and checks the result and, if successful, the uncompressed data size
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_deflate_check_decompress(
+     const uint8_t *compressed_data,
+     size_t compressed_data_size,
+     size_t uncompressed_data_size,
+     int expected_result,
+     size_t expected_uncompressed_data_size )
+{
+	uint8_t uncompressed_data[ 8192 ];
+
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	result = libqcow_deflate_decompress(
+	          compressed_data,
+	          compressed_data_size,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 expected_result );
+
+	if( expected_result == -1 )
+	{
+		QCOW_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	else
+	{
+		QCOW_TEST_ASSERT_EQUAL_SIZE(
+		 "uncompressed_data_size",
+		 uncompressed_data_size,
+		 expected_uncompressed_data_size );
+
+		QCOW_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libqcow_deflate_decompress function with invalid blocks
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_deflate_decompress_invalid_blocks(
+     void )
+{
+	/* The code sizes of the code size codes 16, 17, 18, 0, ... for the dynamic
+	 * Huffman trees, in the order in which they are stored
+	 */
+	uint8_t code_size_codes[ 5 ][ 18 ] = {
+		{ 1, 0, 0, 1 },
+		{ 0, 0, 1, 1 },
+		{ 0, 0, 1, 1 },
+		{ 1, 1, 1, 0 },
+		{ 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 } };
+	uint8_t data[ 64 ];
+
+	size_t bit_offset   = 0;
+	uint8_t code_index  = 0;
+	int literal_index   = 0;
+	int number_of_codes = 0;
+	int result          = 0;
+	int test_number     = 0;
+
+	/* Test dynamic Huffman blocks: a repeat without a previous code size,
+	 * too many repeats, a missing end-of-block code, over-subscribed code size
+	 * codes and over-subscribed distance codes
+	 */
+	for( test_number = 0;
+	     test_number < 5;
+	     test_number++ )
+	{
+		if( memory_set(
+		     data,
+		     0,
+		     64 ) == NULL )
+		{
+			goto on_error;
+		}
+		bit_offset      = 0;
+		number_of_codes = ( test_number == 4 ) ? 18 : 4;
+
+		qcow_test_deflate_append_bits(
+		 data,
+		 &bit_offset,
+		 0x05,
+		 3 );
+		qcow_test_deflate_append_bits(
+		 data,
+		 &bit_offset,
+		 0,
+		 5 );
+		qcow_test_deflate_append_bits(
+		 data,
+		 &bit_offset,
+		 ( test_number == 4 ) ? 2 : 0,
+		 5 );
+		qcow_test_deflate_append_bits(
+		 data,
+		 &bit_offset,
+		 number_of_codes - 4,
+		 4 );
+
+		for( code_index = 0;
+		     code_index < number_of_codes;
+		     code_index++ )
+		{
+			qcow_test_deflate_append_bits(
+			 data,
+			 &bit_offset,
+			 code_size_codes[ test_number ][ code_index ],
+			 3 );
+		}
+		if( test_number == 0 )
+		{
+			/* Code size code 16
+			 */
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 1,
+			 1 );
+		}
+		else if( ( test_number == 1 )
+		      || ( test_number == 2 ) )
+		{
+			/* Code size code 18 with 138 and 138 or 120 repeats
+			 */
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 1,
+			 1 );
+			qcow_test_deflate_append_bits(
+			 data,
+			 &bit_offset,
+			 127,
+			 7 );
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 1,
+			 1 );
+			qcow_test_deflate_append_bits(
+			 data,
+			 &bit_offset,
+			 ( test_number == 1 ) ? 127 : 109,
+			 7 );
+		}
+		else if( test_number == 4 )
+		{
+			/* 256 zero code sizes followed by 4 code sizes of 1
+			 */
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0,
+			 1 );
+			qcow_test_deflate_append_bits(
+			 data,
+			 &bit_offset,
+			 127,
+			 7 );
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0,
+			 1 );
+			qcow_test_deflate_append_bits(
+			 data,
+			 &bit_offset,
+			 107,
+			 7 );
+
+			for( literal_index = 0;
+			     literal_index < 4;
+			     literal_index++ )
+			{
+				qcow_test_deflate_append_code(
+				 data,
+				 &bit_offset,
+				 3,
+				 2 );
+			}
+		}
+		result = qcow_test_deflate_check_decompress(
+		          data,
+		          64,
+		          8192,
+		          -1,
+		          0 );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( test_number == 1 )
+		{
+			/* The data ends before the number of repeats of code size code 18
+			 */
+			result = qcow_test_deflate_check_decompress(
+			          data,
+			          4,
+			          8192,
+			          -1,
+			          0 );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Test fixed Huffman blocks: invalid literal code 286, a distance before
+	 * the start of the data, uncompressed data that is too small, and missing
+	 * literal and distance extra bits
+	 */
+	for( test_number = 0;
+	     test_number < 5;
+	     test_number++ )
+	{
+		if( memory_set(
+		     data,
+		     0,
+		     64 ) == NULL )
+		{
+			goto on_error;
+		}
+		bit_offset = 0;
+
+		qcow_test_deflate_append_bits(
+		 data,
+		 &bit_offset,
+		 0x03,
+		 3 );
+
+		if( test_number == 0 )
+		{
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0xc6,
+			 8 );
+		}
+		else if( test_number == 2 )
+		{
+			/* The literal 'a'
+			 */
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0x30 + 'a',
+			 8 );
+		}
+		if( ( test_number == 1 )
+		 || ( test_number == 2 ) )
+		{
+			/* A length of 3 with a distance of 1
+			 */
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 1,
+			 7 );
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0,
+			 5 );
+		}
+		else if( test_number == 3 )
+		{
+			/* 5 literals of 9 bits followed by code 281, which has 5 extra bits
+			 */
+			for( literal_index = 0;
+			     literal_index < 5;
+			     literal_index++ )
+			{
+				qcow_test_deflate_append_code(
+				 data,
+				 &bit_offset,
+				 0x190,
+				 9 );
+			}
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0xc1,
+			 8 );
+		}
+		else if( test_number == 4 )
+		{
+			/* A literal of 9 bits, code 257 and distance code 29, which has 13 extra bits
+			 */
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 0x190,
+			 9 );
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 1,
+			 7 );
+			qcow_test_deflate_append_code(
+			 data,
+			 &bit_offset,
+			 29,
+			 5 );
+		}
+		result = qcow_test_deflate_check_decompress(
+		          data,
+		          ( test_number >= 3 ) ? ( bit_offset / 8 ) : 16,
+		          ( test_number == 2 ) ? 2 : 8192,
+		          -1,
+		          0 );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test an empty stored block
+	 */
+	data[ 0 ] = 0x01;
+	data[ 1 ] = 0x00;
+	data[ 2 ] = 0x00;
+	data[ 3 ] = 0xff;
+	data[ 4 ] = 0xff;
+
+	result = qcow_test_deflate_check_decompress(
+	          data,
+	          5,
+	          8192,
+	          1,
+	          0 );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test without compressed data
+	 */
+	result = qcow_test_deflate_check_decompress(
+	          data,
+	          0,
+	          8192,
+	          -1,
+	          0 );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	return( 0 );
+}
+
+/* Tests the libqcow_deflate_decompress and libqcow_deflate_decompress_zlib functions
+ * with every possible size of truncated compressed data
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_deflate_decompress_truncated_data(
+     void )
+{
+	uint8_t uncompressed_data[ 8192 ];
+
+	libcerror_error_t *error      = NULL;
+	size_t compressed_data_size   = 0;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+
+	/* The compressed data consists of a 2 byte zlib header, 2621 bytes of
+	 * deflate data and a 4 byte checksum
+	 */
+	for( compressed_data_size = 0;
+	     compressed_data_size < 2621;
+	     compressed_data_size++ )
+	{
+		result = qcow_test_deflate_check_decompress(
+		          &( qcow_test_deflate_compressed_data[ 2 ] ),
+		          compressed_data_size,
+		          8192,
+		          -1,
+		          0 );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		uncompressed_data_size = 8192;
+
+		result = libqcow_deflate_decompress_zlib(
+		          qcow_test_deflate_compressed_data,
+		          compressed_data_size + 2,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		QCOW_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libqcow_deflate_calculate_adler32 function with initial values
+ * that require a second modulo reduction
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_deflate_calculate_adler32_reduction(
+     void )
+{
+	uint8_t data[ 5552 ];
+
+	/* initial value, data size and expected checksum
+	 */
+	uint32_t test_values[ 6 ][ 3 ] = {
+		{ 0xfff1fff1UL, 16, 0x00000000UL },
+		{ 0xfff1fff1UL, 5552, 0x00000000UL },
+		{ 0xfff2fff2UL, 16, 0x00110001UL },
+		{ 0xfff2fff2UL, 5552, 0x15b10001UL },
+		{ 0xfff20000UL, 16, 0x00010000UL },
+		{ 0xfff20000UL, 5552, 0x00010000UL } };
+
+	libcerror_error_t *error = NULL;
+	uint32_t checksum        = 0;
+	int result               = 0;
+	int test_number          = 0;
+
+	if( memory_set(
+	     data,
+	     0,
+	     5552 ) == NULL )
+	{
+		goto on_error;
+	}
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		result = libqcow_deflate_calculate_adler32(
+		          &checksum,
+		          data,
+		          (size_t) test_values[ test_number ][ 1 ],
+		          test_values[ test_number ][ 0 ],
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		QCOW_TEST_ASSERT_EQUAL_UINT32(
+		 "checksum",
+		 checksum,
+		 test_values[ test_number ][ 2 ] );
+
+		QCOW_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the zlib header with a preset dictionary identifier that is cut off
+ * and a header without data
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_deflate_decompress_zlib_header_only(
+     void )
+{
+	uint8_t uncompressed_data[ 16 ];
+
+	uint8_t compressed_data[ 2 ][ 2 ] = {
+		{ 0x78, 0x20 },
+		{ 0x78, 0x9c } };
+
+	libcerror_error_t *error      = NULL;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+	int test_number               = 0;
+
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		uncompressed_data_size = 16;
+
+		result = libqcow_deflate_decompress_zlib(
+		          compressed_data[ test_number ],
+		          2,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		QCOW_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 
 /* The main program
@@ -3202,6 +3809,22 @@ int main(
 	QCOW_TEST_RUN(
 	 "libqcow_deflate_decompress_zlib",
 	 qcow_test_deflate_decompress_zlib );
+
+	QCOW_TEST_RUN(
+	 "libqcow_deflate_decompress_invalid_blocks",
+	 qcow_test_deflate_decompress_invalid_blocks );
+
+	QCOW_TEST_RUN(
+	 "libqcow_deflate_decompress_truncated_data",
+	 qcow_test_deflate_decompress_truncated_data );
+
+	QCOW_TEST_RUN(
+	 "libqcow_deflate_calculate_adler32_reduction",
+	 qcow_test_deflate_calculate_adler32_reduction );
+
+	QCOW_TEST_RUN(
+	 "libqcow_deflate_decompress_zlib_header_only",
+	 qcow_test_deflate_decompress_zlib_header_only );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 

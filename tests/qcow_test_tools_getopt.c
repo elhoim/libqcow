@@ -469,6 +469,84 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the qcowtools_getopt_usage_fprint function with an argument that is longer than the line
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_getopt_usage_fprint_long_argument(
+     void )
+{
+	qcowtools_option_t options[ 2 ] = {
+		{ 0, "an_argument_with_a_name_that_is_much_longer_than_the_line_that_precedes_it_in_the_usage", "description" },
+		{ 0, NULL, NULL } };
+	char buffer[ 1024 ];
+
+	FILE *file_stream = NULL;
+	size_t read_count = 0;
+
+	file_stream = file_stream_open(
+	               "qcow_test_tools_getopt_usage.txt",
+	               "w" );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	qcowtools_getopt_usage_fprint(
+	 file_stream,
+	 "qcowinfo",
+	 "Description",
+	 options,
+	 1 );
+
+	file_stream_close(
+	 file_stream );
+
+	file_stream = file_stream_open(
+	               "qcow_test_tools_getopt_usage.txt",
+	               "r" );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              1023 );
+
+	file_stream_close(
+	 file_stream );
+
+	file_stream = NULL;
+
+	buffer[ read_count ] = 0;
+
+	/* The argument starts on a new line
+	 */
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "argument",
+	 narrow_string_search_string(
+	  buffer,
+	  "Usage: qcowinfo\n                an_argument_with_a_name",
+	  read_count ) );
+
+	remove(
+	 "qcow_test_tools_getopt_usage.txt" );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "qcow_test_tools_getopt_usage.txt" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -495,6 +573,10 @@ int main(
 	QCOW_TEST_RUN(
 	 "qcowtools_getopt_usage_fprint",
 	 qcow_test_tools_getopt_usage_fprint );
+
+	QCOW_TEST_RUN(
+	 "qcowtools_getopt_usage_fprint_long_argument",
+	 qcow_test_tools_getopt_usage_fprint_long_argument );
 
 	return( EXIT_SUCCESS );
 

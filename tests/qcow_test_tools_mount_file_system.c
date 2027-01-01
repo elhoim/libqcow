@@ -1046,6 +1046,110 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_system functions with invalid files
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_mount_file_system_invalid_files(
+     void )
+{
+	/* A zero filled block of memory used as a file without an IO handle
+	 */
+	uint64_t file_data[ 128 ];
+
+	libcdata_array_t *files_array    = NULL;
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	if( memory_set(
+	     file_data,
+	     0,
+	     sizeof( file_data ) ) == NULL )
+	{
+		goto on_error;
+	}
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          (libqcow_file_t *) file_data,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	files_array              = file_system->files_array;
+	file_system->files_array = NULL;
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	file_system->files_array = files_array;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1076,6 +1180,10 @@ int main(
 	QCOW_TEST_RUN(
 	 "mount_file_system_operations",
 	 qcow_test_tools_mount_file_system_operations );
+
+	QCOW_TEST_RUN(
+	 "mount_file_system_invalid_files",
+	 qcow_test_tools_mount_file_system_invalid_files );
 
 	return( EXIT_SUCCESS );
 

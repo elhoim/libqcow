@@ -35,6 +35,7 @@
 #include "qcow_test_libcerror.h"
 #include "qcow_test_macros.h"
 #include "qcow_test_memory.h"
+#include "qcow_test_rwlock.h"
 #include "qcow_test_unused.h"
 
 #include "../qcowtools/mount_handle.h"
@@ -1316,6 +1317,537 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_handle functions with invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_mount_handle_invalid_values(
+     void )
+{
+	libcdata_array_t *files_array  = NULL;
+	libcerror_error_t *error       = NULL;
+	libqcow_file_t *parent_file    = NULL;
+	libqcow_file_t *qcow_file      = NULL;
+	mount_handle_t *mount_handle   = NULL;
+	int result                     = 0;
+
+	result = qcow_test_tools_mount_handle_write_synthetic_image(
+	          "qcow_test_tools_mount_parent.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          "qcow_test_tools_mount_missing_parent.qcow2" );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = qcow_test_tools_mount_handle_write_synthetic_image(
+	          "qcow_test_tools_mount_child.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          "qcow_test_tools_mount_parent.qcow2" );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The parent of the parent is missing
+	 */
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "qcow_test_tools_mount_child.qcow2" ),
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = qcow_test_tools_mount_handle_write_synthetic_image(
+	          "qcow_test_tools_mount_parent.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          NULL );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Setting the parent of a file that already has a parent fails
+	 */
+	result = libqcow_file_initialize(
+	          &qcow_file,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_file_initialize(
+	          &parent_file,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_file_open(
+	          qcow_file,
+	          "qcow_test_tools_mount_child.qcow2",
+	          LIBQCOW_OPEN_READ,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_file_set_parent_file(
+	          qcow_file,
+	          parent_file,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open_parent(
+	          mount_handle,
+	          qcow_file,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libqcow_file_free(
+	          &qcow_file,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_file_free(
+	          &parent_file,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A file system without a files array
+	 */
+	files_array                            = mount_handle->file_system->files_array;
+	mount_handle->file_system->files_array = NULL;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_signal_abort(
+	          mount_handle,
+	          &error );
+
+	mount_handle->file_system->files_array = files_array;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "qcow_test_tools_mount_child.qcow2" );
+	remove(
+	 "qcow_test_tools_mount_parent.qcow2" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( qcow_file != NULL )
+	{
+		libqcow_file_free(
+		 &qcow_file,
+		 NULL );
+	}
+	if( parent_file != NULL )
+	{
+		libqcow_file_free(
+		 &parent_file,
+		 NULL );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_QCOW_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the mount_handle_open function with failing memory and lock functions
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_mount_handle_failing_functions(
+     void )
+{
+	uint8_t file_data[ 8 ];
+
+	libcerror_error_t *error     = NULL;
+	libqcow_file_t *qcow_file    = NULL;
+	mount_handle_t *mount_handle = NULL;
+	int *attempts_before_fail    = NULL;
+	int file_index               = 0;
+	int function_index           = 0;
+	int number_of_files          = 0;
+	int number_of_fake_files     = 0;
+	int number_of_functions      = 4;
+	int result                   = 0;
+	int test_number              = 0;
+
+#if defined( WINAPI ) || defined( __MINGW32__ )
+	const system_character_t *child_filename = _SYSTEM_STRING( ".\\qcow_test_tools_mount_child.qcow2" );
+#else
+	const system_character_t *child_filename = _SYSTEM_STRING( "./qcow_test_tools_mount_child.qcow2" );
+#endif
+
+#if defined( HAVE_QCOW_TEST_RWLOCK_HOOK )
+	number_of_functions = 5;
+#endif
+
+	result = qcow_test_tools_mount_handle_write_synthetic_image(
+	          "qcow_test_tools_mount_parent.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          NULL );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = qcow_test_tools_mount_handle_write_synthetic_image(
+	          "qcow_test_tools_mount_child.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          "qcow_test_tools_mount_parent.qcow2" );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( function_index = 0;
+	     function_index < number_of_functions;
+	     function_index++ )
+	{
+		switch( function_index )
+		{
+			case 0:
+				attempts_before_fail = &qcow_test_malloc_attempts_before_fail;
+				break;
+
+			case 1:
+				attempts_before_fail = &qcow_test_realloc_attempts_before_fail;
+				break;
+
+			case 2:
+				attempts_before_fail = &qcow_test_memcpy_attempts_before_fail;
+				break;
+
+			case 3:
+				attempts_before_fail = &qcow_test_memset_attempts_before_fail;
+				break;
+
+#if defined( HAVE_QCOW_TEST_RWLOCK_HOOK )
+			case 4:
+				attempts_before_fail = &qcow_test_pthread_rwlock_rdlock_attempts_before_fail;
+				break;
+#endif
+		}
+		/* Fail every call of the function in turn until it is not called again
+		 */
+		for( test_number = 0;
+		     test_number < 256;
+		     test_number++ )
+		{
+			result = mount_handle_initialize(
+			          &mount_handle,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = mount_handle_set_keys(
+			          mount_handle,
+			          _SYSTEM_STRING( "30313233343536373839616263646566" ),
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			*attempts_before_fail = test_number;
+
+			result = mount_handle_open(
+			          mount_handle,
+			          child_filename,
+			          &error );
+
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				QCOW_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 256;
+			}
+			else
+			{
+				QCOW_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				QCOW_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = mount_handle_close(
+			          mount_handle,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			result = mount_handle_free(
+			          &mount_handle,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Fail to append the parent and the file to a file system that needs to grow
+	 */
+	for( number_of_fake_files = 0;
+	     number_of_fake_files < 64;
+	     number_of_fake_files++ )
+	{
+		result = mount_handle_initialize(
+		          &mount_handle,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		for( file_index = 0;
+		     file_index < number_of_fake_files;
+		     file_index++ )
+		{
+			/* The files are not used, any non-NULL value suffices
+			 */
+			result = mount_file_system_append_file(
+			          mount_handle->file_system,
+			          (libqcow_file_t *) file_data,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		qcow_test_realloc_attempts_before_fail = 0;
+
+		result = mount_handle_open(
+		          mount_handle,
+		          child_filename,
+		          &error );
+
+		if( qcow_test_realloc_attempts_before_fail != -1 )
+		{
+			qcow_test_realloc_attempts_before_fail = -1;
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			QCOW_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		/* Free the files that were appended
+		 */
+		result = mount_file_system_get_number_of_files(
+		          mount_handle->file_system,
+		          &number_of_files,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		for( file_index = number_of_fake_files;
+		     file_index < number_of_files;
+		     file_index++ )
+		{
+			result = mount_file_system_get_file_by_index(
+			          mount_handle->file_system,
+			          file_index,
+			          &qcow_file,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libqcow_file_free(
+			          &qcow_file,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		result = mount_handle_free(
+		          &mount_handle,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	remove(
+	 "qcow_test_tools_mount_child.qcow2" );
+	remove(
+	 "qcow_test_tools_mount_parent.qcow2" );
+
+	return( 1 );
+
+on_error:
+	qcow_test_malloc_attempts_before_fail  = -1;
+	qcow_test_memcpy_attempts_before_fail  = -1;
+	qcow_test_memset_attempts_before_fail  = -1;
+	qcow_test_realloc_attempts_before_fail = -1;
+
+#if defined( HAVE_QCOW_TEST_RWLOCK_HOOK )
+	qcow_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+#endif
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		/* The last part of the test appends values that are not files
+		 */
+		if( number_of_fake_files == 0 )
+		{
+			mount_handle_close(
+			 mount_handle,
+			 NULL );
+		}
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_QCOW_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1342,6 +1874,18 @@ int main(
 	QCOW_TEST_RUN(
 	 "mount_handle_open_close",
 	 qcow_test_tools_mount_handle_open_close );
+
+	QCOW_TEST_RUN(
+	 "mount_handle_invalid_values",
+	 qcow_test_tools_mount_handle_invalid_values );
+
+#if defined( HAVE_QCOW_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	QCOW_TEST_RUN(
+	 "mount_handle_failing_functions",
+	 qcow_test_tools_mount_handle_failing_functions );
+
+#endif /* defined( HAVE_QCOW_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
 
 	return( EXIT_SUCCESS );
 

@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #endif
 
+#include "qcow_test_function_hooks.h"
 #include "qcow_test_libcerror.h"
 #include "qcow_test_macros.h"
 #include "qcow_test_unused.h"
@@ -340,6 +341,57 @@ on_error:
 	return( 0 );
 }
 
+#if defined( QCOW_TEST_FUNCTION_HOOKS )
+
+/* Tests the qcowtools_output_initialize function with a failing setvbuf
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_output_initialize_failing_setvbuf(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Fail for stdout and for stderr
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		qcow_test_setvbuf_attempts_before_fail = test_number;
+
+		result = qcowtools_output_initialize(
+		          _IONBF,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		QCOW_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	qcow_test_setvbuf_attempts_before_fail = -1;
+
+	return( 0 );
+}
+
+#endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -366,6 +418,14 @@ int main(
 	QCOW_TEST_RUN(
 	 "qcowtools_output_version_fprint",
 	 qcow_test_tools_output_version_fprint );
+
+#if defined( QCOW_TEST_FUNCTION_HOOKS )
+
+	QCOW_TEST_RUN(
+	 "qcowtools_output_initialize_failing_setvbuf",
+	 qcow_test_tools_output_initialize_failing_setvbuf );
+
+#endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

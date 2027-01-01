@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #endif
 
+#include "qcow_test_function_hooks.h"
 #include "qcow_test_libcerror.h"
 #include "qcow_test_macros.h"
 #include "qcow_test_unused.h"
@@ -557,6 +558,102 @@ on_error:
 	return( 0 );
 }
 
+#if defined( QCOW_TEST_FUNCTION_HOOKS )
+
+/* Tests the byte_size_string functions with failing locale and string functions
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_byte_size_string_failing_functions(
+     void )
+{
+	system_character_t byte_size_string[ 32 ];
+
+	libcerror_error_t *error = NULL;
+	uint64_t size            = 0;
+	int result               = 0;
+
+	qcow_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          32,
+	          1024,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	qcow_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_convert(
+	          _SYSTEM_STRING( "1 KiB" ),
+	          6,
+	          &size,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( OPTIMIZATION_DISABLED )
+
+	qcow_test_snprintf_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          32,
+	          1536,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	qcow_test_localeconv_attempts_before_fail = -1;
+	qcow_test_snprintf_attempts_before_fail   = -1;
+
+	return( 0 );
+}
+
+#endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -587,6 +684,14 @@ int main(
 	QCOW_TEST_RUN(
 	 "byte_size_string_convert_with_decimal_point",
 	 qcow_test_tools_byte_size_string_convert_with_decimal_point );
+
+#if defined( QCOW_TEST_FUNCTION_HOOKS )
+
+	QCOW_TEST_RUN(
+	 "byte_size_string_failing_functions",
+	 qcow_test_tools_byte_size_string_failing_functions );
+
+#endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

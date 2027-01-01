@@ -18,6 +18,7 @@ AM_CPPFLAGS = \
 	@LIBFDATA_CPPFLAGS@ \
 	@ZLIB_CPPFLAGS@ \
 	@LIBCRYPTO_CPPFLAGS@ \
+	@LIBFUSE_CPPFLAGS@ \
 	@PTHREAD_CPPFLAGS@ \
 	@LIBQCOW_DLL_IMPORT@
 
@@ -56,8 +57,11 @@ check_PROGRAMS = \
 	qcow_test_tools_info_handle \
 	qcow_test_tools_mount_file_entry \
 	qcow_test_tools_mount_file_system \
+	qcow_test_tools_mount_fuse \
 	qcow_test_tools_mount_handle \
 	qcow_test_tools_output \
+	qcow_test_tools_qcowinfo \
+	qcow_test_tools_qcowmount \
 	qcow_test_tools_signal
 
 qcow_test_bit_stream_SOURCES = \
@@ -118,6 +122,7 @@ qcow_test_cluster_table_LDADD = \
 
 qcow_test_compression_SOURCES = \
 	qcow_test_compression.c \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
 	qcow_test_libcerror.h \
 	qcow_test_libcnotify.h \
 	qcow_test_libqcow.h \
@@ -190,6 +195,7 @@ qcow_test_error_LDADD = \
 qcow_test_file_SOURCES = \
 	qcow_test_extern.h \
 	qcow_test_file.c \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
 	qcow_test_functions.c qcow_test_functions.h \
 	qcow_test_getopt.c qcow_test_getopt.h \
 	qcow_test_libbfio.h \
@@ -315,6 +321,7 @@ qcow_test_support_LDADD = \
 
 qcow_test_tools_byte_size_string_SOURCES = \
 	../qcowtools/byte_size_string.c ../qcowtools/byte_size_string.h \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
 	qcow_test_libcerror.h \
 	qcow_test_macros.h \
 	qcow_test_tools_byte_size_string.c \
@@ -340,9 +347,13 @@ qcow_test_tools_getopt_LDADD = \
 qcow_test_tools_info_handle_SOURCES = \
 	../qcowtools/byte_size_string.c ../qcowtools/byte_size_string.h \
 	../qcowtools/info_handle.c ../qcowtools/info_handle.h \
+	qcow_test_extern.h \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
 	qcow_test_libcerror.h \
+	qcow_test_libqcow.h \
 	qcow_test_macros.h \
 	qcow_test_memory.c qcow_test_memory.h \
+	qcow_test_rwlock.c qcow_test_rwlock.h \
 	qcow_test_tools_info_handle.c \
 	qcow_test_unused.h
 
@@ -350,7 +361,8 @@ qcow_test_tools_info_handle_LDADD = \
 	@LIBCNOTIFY_LIBADD@ \
 	@LIBCLOCALE_LIBADD@ \
 	../libqcow/libqcow.la \
-	@LIBCERROR_LIBADD@
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
 
 qcow_test_tools_mount_file_entry_SOURCES = \
 	../qcowtools/mount_file_entry.c ../qcowtools/mount_file_entry.h \
@@ -390,13 +402,39 @@ qcow_test_tools_mount_file_system_LDADD = \
 	../libqcow/libqcow.la \
 	@LIBCERROR_LIBADD@
 
-qcow_test_tools_mount_handle_SOURCES = \
+qcow_test_tools_mount_fuse_SOURCES = \
 	../qcowtools/mount_file_entry.c ../qcowtools/mount_file_entry.h \
 	../qcowtools/mount_file_system.c ../qcowtools/mount_file_system.h \
+	../qcowtools/mount_fuse.c ../qcowtools/mount_fuse.h \
 	../qcowtools/mount_handle.c ../qcowtools/mount_handle.h \
 	qcow_test_libcerror.h \
 	qcow_test_macros.h \
 	qcow_test_memory.c qcow_test_memory.h \
+	qcow_test_tools_mount_fuse.c \
+	qcow_test_unused.h
+
+qcow_test_tools_mount_fuse_LDADD = \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	@LIBFUSE_LIBADD@ \
+	../libqcow/libqcow.la \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
+
+qcow_test_tools_mount_handle_SOURCES = \
+	../qcowtools/mount_file_entry.c ../qcowtools/mount_file_entry.h \
+	../qcowtools/mount_file_system.c ../qcowtools/mount_file_system.h \
+	../qcowtools/mount_handle.c ../qcowtools/mount_handle.h \
+	qcow_test_extern.h \
+	qcow_test_libcerror.h \
+	qcow_test_libqcow.h \
+	qcow_test_macros.h \
+	qcow_test_memory.c qcow_test_memory.h \
+	qcow_test_rwlock.c qcow_test_rwlock.h \
 	qcow_test_tools_mount_handle.c \
 	qcow_test_unused.h
 
@@ -407,10 +445,12 @@ qcow_test_tools_mount_handle_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libqcow/libqcow.la \
-	@LIBCERROR_LIBADD@
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
 
 qcow_test_tools_output_SOURCES = \
 	../qcowtools/qcowtools_output.c ../qcowtools/qcowtools_output.h \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
 	qcow_test_libcerror.h \
 	qcow_test_macros.h \
 	qcow_test_tools_output.c \
@@ -419,6 +459,90 @@ qcow_test_tools_output_SOURCES = \
 qcow_test_tools_output_LDADD = \
 	../libqcow/libqcow.la \
 	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
+qcow_test_tools_qcowinfo_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=qcowinfo_main \
+	-Dwmain=qcowinfo_wmain
+
+qcow_test_tools_qcowinfo_SOURCES = \
+	../qcowtools/byte_size_string.c ../qcowtools/byte_size_string.h \
+	../qcowtools/info_handle.c ../qcowtools/info_handle.h \
+	../qcowtools/qcowtools_getopt.c ../qcowtools/qcowtools_getopt.h \
+	../qcowtools/qcowtools_output.c ../qcowtools/qcowtools_output.h \
+	../qcowtools/qcowinfo.c \
+	qcow_test_extern.h \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
+	qcow_test_functions.c qcow_test_functions.h \
+	qcow_test_libbfio.h \
+	qcow_test_libcerror.h \
+	qcow_test_libclocale.h \
+	qcow_test_libcnotify.h \
+	qcow_test_libqcow.h \
+	qcow_test_libuna.h \
+	qcow_test_macros.h \
+	qcow_test_memory.c qcow_test_memory.h \
+	qcow_test_rwlock.c qcow_test_rwlock.h \
+	qcow_test_tools_qcowinfo.c \
+	qcow_test_unused.h
+
+qcow_test_tools_qcowinfo_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libqcow/libqcow.la \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@ \
+	@LIBINTL@
+
+qcow_test_tools_qcowmount_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=qcowmount_main \
+	-Dwmain=qcowmount_wmain
+
+qcow_test_tools_qcowmount_SOURCES = \
+	../qcowtools/mount_dokan.c ../qcowtools/mount_dokan.h \
+	../qcowtools/mount_file_entry.c ../qcowtools/mount_file_entry.h \
+	../qcowtools/mount_file_system.c ../qcowtools/mount_file_system.h \
+	../qcowtools/mount_fuse.c ../qcowtools/mount_fuse.h \
+	../qcowtools/mount_handle.c ../qcowtools/mount_handle.h \
+	../qcowtools/qcowtools_getopt.c ../qcowtools/qcowtools_getopt.h \
+	../qcowtools/qcowtools_output.c ../qcowtools/qcowtools_output.h \
+	../qcowtools/qcowmount.c \
+	qcow_test_extern.h \
+	qcow_test_function_hooks.c qcow_test_function_hooks.h \
+	qcow_test_functions.c qcow_test_functions.h \
+	qcow_test_libbfio.h \
+	qcow_test_libcerror.h \
+	qcow_test_libclocale.h \
+	qcow_test_libcnotify.h \
+	qcow_test_libqcow.h \
+	qcow_test_libuna.h \
+	qcow_test_macros.h \
+	qcow_test_memory.c qcow_test_memory.h \
+	qcow_test_rwlock.c qcow_test_rwlock.h \
+	qcow_test_tools_qcowmount.c \
+	qcow_test_unused.h
+
+qcow_test_tools_qcowmount_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libqcow/libqcow.la \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@ \
 	@LIBINTL@
 
 qcow_test_tools_signal_SOURCES = \
@@ -517,12 +641,21 @@ CLEANFILES = \
 	*.exe \
 	*.tmp \
 	notify_stream.log \
+	qcow_test_file_lock.qcow2 \
+	qcow_test_support_signature.qcow2 \
 	qcow_test_tools_getopt.log \
+	qcow_test_tools_getopt_usage.txt \
 	qcow_test_tools_info_handle.log \
 	qcow_test_tools_info_handle.qcow2 \
+	qcow_test_tools_info_handle_output.txt \
 	qcow_test_tools_mount_child.qcow2 \
+	qcow_test_tools_mount_fuse.qcow2 \
 	qcow_test_tools_mount_parent.qcow2 \
 	qcow_test_tools_output.log \
+	qcow_test_tools_qcowinfo.qcow2 \
+	qcow_test_tools_qcowinfo_output.txt \
+	qcow_test_tools_qcowmount.qcow2 \
+	qcow_test_tools_qcowmount_output.txt \
 	test_inputs_*.at
 
 DISTCLEANFILES = \
