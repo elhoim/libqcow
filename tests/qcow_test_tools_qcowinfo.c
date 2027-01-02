@@ -239,6 +239,7 @@ int qcow_test_tools_qcowinfo_signal_handler(
 	 1 );
 
 	/* Capture the messages of the signal handler
+	 * Note that on success dup2 returns 0 on Windows and the new descriptor elsewhere
 	 */
 	output_stream = file_stream_open(
 	                 "qcow_test_tools_qcowinfo_output.txt",
@@ -261,10 +262,10 @@ int qcow_test_tools_qcowinfo_signal_handler(
 	           output_stream ),
 	          2 );
 
-	QCOW_TEST_ASSERT_EQUAL_INT(
+	QCOW_TEST_ASSERT_NOT_EQUAL_INT(
 	 "result",
 	 result,
-	 2 );
+	 -1 );
 
 	/* Without a handle, and with a handle that cannot be signalled to abort
 	 * while stdin is already closed
@@ -298,10 +299,10 @@ int qcow_test_tools_qcowinfo_signal_handler(
 	          stdin_copy,
 	          0 );
 
-	QCOW_TEST_ASSERT_EQUAL_INT(
+	QCOW_TEST_ASSERT_NOT_EQUAL_INT(
 	 "result",
 	 result,
-	 0 );
+	 -1 );
 
 	close(
 	 stdin_copy );
@@ -315,10 +316,10 @@ int qcow_test_tools_qcowinfo_signal_handler(
 	          stderr_copy,
 	          2 );
 
-	QCOW_TEST_ASSERT_EQUAL_INT(
+	QCOW_TEST_ASSERT_NOT_EQUAL_INT(
 	 "result",
 	 result,
-	 2 );
+	 -1 );
 
 	close(
 	 stderr_copy );
