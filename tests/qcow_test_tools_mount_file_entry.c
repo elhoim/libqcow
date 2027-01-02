@@ -1440,6 +1440,342 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry sub file entry functions with invalid file systems
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_mount_file_entry_invalid_file_system(
+     void )
+{
+	uint8_t file_data[ 8 ];
+
+	libcdata_array_t *files_array    = NULL;
+	libcerror_error_t *error         = NULL;
+	mount_file_entry_t *file_entry   = NULL;
+	mount_file_entry_t *sub_entry    = NULL;
+	mount_file_system_t *file_system = NULL;
+	int file_index                   = 0;
+	int number_of_sub_file_entries   = 0;
+	int result                       = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	files_array              = file_system->files_array;
+	file_system->files_array = NULL;
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_entry,
+	          &error );
+
+	file_system->files_array = files_array;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NULL(
+	 "sub_entry",
+	 sub_entry );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The files are not used, any non-NULL value suffices
+	 */
+	for( file_index = 0;
+	     file_index < 1000;
+	     file_index++ )
+	{
+		result = mount_file_system_append_file(
+		          file_system,
+		          (libqcow_file_t *) file_data,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( file_index == 0 )
+		{
+			/* A path prefix that is too long for the sub file entry path
+			 */
+			result = mount_file_system_set_path_prefix(
+			          file_system,
+			          _SYSTEM_STRING( "/a_path_prefix_that_is_too_long_for_a_path" ),
+			          42,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = mount_file_entry_get_sub_file_entry_by_index(
+			          file_entry,
+			          0,
+			          &sub_entry,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			QCOW_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	/* Only up to 999 files are supported
+	 */
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sub_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &sub_entry,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests mount_file_entry_get_sub_file_entry_by_index with a missing file
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_mount_file_entry_missing_file(
+     void )
+{
+	uint8_t file_data[ 8 ];
+
+	libcerror_error_t *error         = NULL;
+	mount_file_entry_t *file_entry   = NULL;
+	mount_file_entry_t *sub_entry    = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/qcow" ),
+	          6,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          (libqcow_file_t *) file_data,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_set_entry_by_index(
+	          file_system->files_array,
+	          0,
+	          NULL,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_entry,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NULL(
+	 "sub_entry",
+	 sub_entry );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sub_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &sub_entry,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1462,6 +1798,14 @@ int main(
 	QCOW_TEST_RUN(
 	 "mount_file_entry_operations",
 	 qcow_test_tools_mount_file_entry_operations );
+
+	QCOW_TEST_RUN(
+	 "mount_file_entry_invalid_file_system",
+	 qcow_test_tools_mount_file_entry_invalid_file_system );
+
+	QCOW_TEST_RUN(
+	 "mount_file_entry_missing_file",
+	 qcow_test_tools_mount_file_entry_missing_file );
 
 	return( EXIT_SUCCESS );
 

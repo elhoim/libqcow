@@ -989,6 +989,230 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libqcow_huffman_tree_build function with invalid code sizes
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_huffman_tree_build_invalid_code_sizes(
+     void )
+{
+	/* Code size larger than the maximum, over-subscribed at the largest code size
+	 * and without codes
+	 */
+	uint8_t code_size_arrays[ 3 ][ 4 ] = {
+		{ 1, 16, 0, 0 },
+		{ 1, 2, 2, 15 },
+		{ 0, 0, 0, 0 } };
+	int expected_results[ 3 ]          = { -1, -1, 0 };
+
+	/* A single code of 1 bit, which leaves the code with a 1 bit unused
+	 */
+	uint8_t data[ 2 ]                  = { 0xff, 0xff };
+
+	libcerror_error_t *error             = NULL;
+	libqcow_bit_stream_t *bit_stream     = NULL;
+	libqcow_huffman_tree_t *huffman_tree = NULL;
+	uint16_t symbol                      = 0;
+	uint8_t maximum_code_size            = 0;
+	int result                           = 0;
+	int test_number                      = 0;
+
+	result = libqcow_huffman_tree_initialize(
+	          &huffman_tree,
+	          4,
+	          15,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libqcow_huffman_tree_build(
+		          huffman_tree,
+		          code_size_arrays[ test_number ],
+		          4,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 expected_results[ test_number ] );
+
+		if( result == -1 )
+		{
+			QCOW_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "error_matches",
+			 libcerror_error_matches(
+			  error,
+			  LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			  LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS ),
+			 1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	code_size_arrays[ 2 ][ 1 ] = 1;
+
+	result = libqcow_huffman_tree_build(
+	          huffman_tree,
+	          code_size_arrays[ 2 ],
+	          4,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_bit_stream_initialize(
+	          &bit_stream,
+	          data,
+	          2,
+	          0,
+	          LIBQCOW_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_huffman_tree_get_symbol_from_bit_stream(
+	          huffman_tree,
+	          bit_stream,
+	          &symbol,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	maximum_code_size               = huffman_tree->maximum_code_size;
+	huffman_tree->maximum_code_size = 0;
+
+	result = libqcow_huffman_tree_build(
+	          huffman_tree,
+	          code_size_arrays[ 2 ],
+	          3,
+	          &error );
+
+	huffman_tree->maximum_code_size = maximum_code_size;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libqcow_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_QCOW_TEST_MEMORY )
+
+	/* Test libqcow_huffman_tree_initialize with every malloc failing in turn
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		qcow_test_malloc_attempts_before_fail = test_number;
+
+		result = libqcow_huffman_tree_initialize(
+		          &huffman_tree,
+		          3,
+		          15,
+		          &error );
+
+		if( qcow_test_malloc_attempts_before_fail != -1 )
+		{
+			qcow_test_malloc_attempts_before_fail = -1;
+
+			libqcow_huffman_tree_free(
+			 &huffman_tree,
+			 NULL );
+		}
+		else
+		{
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			QCOW_TEST_ASSERT_IS_NULL(
+			 "huffman_tree",
+			 huffman_tree );
+
+			QCOW_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_QCOW_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libqcow_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	if( huffman_tree != NULL )
+	{
+		libqcow_huffman_tree_free(
+		 &huffman_tree,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 
 /* The main program
@@ -1023,6 +1247,10 @@ int main(
 	QCOW_TEST_RUN(
 	 "libqcow_huffman_tree_get_symbol_from_bit_stream",
 	 qcow_test_huffman_tree_get_symbol_from_bit_stream );
+
+	QCOW_TEST_RUN(
+	 "libqcow_huffman_tree_build_invalid_code_sizes",
+	 qcow_test_huffman_tree_build_invalid_code_sizes );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 

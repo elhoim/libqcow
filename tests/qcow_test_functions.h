@@ -58,6 +58,72 @@ int qcow_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
      libcerror_error_t **error );
 
+/* The IO handle of a file IO handle that can fail
+ */
+typedef struct qcow_test_bfio_handle qcow_test_bfio_handle_t;
+
+struct qcow_test_bfio_handle
+{
+	uint8_t *data;
+	size64_t data_size;
+	off64_t offset;
+	int is_open;
+	int fail_is_open;
+	int fail_close;
+	int fail_get_size;
+};
+
+int qcow_test_bfio_handle_open(
+     qcow_test_bfio_handle_t *io_handle,
+     int access_flags,
+     libcerror_error_t **error );
+
+int qcow_test_bfio_handle_close(
+     qcow_test_bfio_handle_t *io_handle,
+     libcerror_error_t **error );
+
+ssize_t qcow_test_bfio_handle_read(
+         qcow_test_bfio_handle_t *io_handle,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error );
+
+off64_t qcow_test_bfio_handle_seek_offset(
+         qcow_test_bfio_handle_t *io_handle,
+         off64_t offset,
+         int whence,
+         libcerror_error_t **error );
+
+int qcow_test_bfio_handle_is_open(
+     qcow_test_bfio_handle_t *io_handle,
+     libcerror_error_t **error );
+
+int qcow_test_bfio_handle_get_size(
+     qcow_test_bfio_handle_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error );
+
+int qcow_test_bfio_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     qcow_test_bfio_handle_t *io_handle,
+     libcerror_error_t **error );
+
+#if !defined( WINAPI ) && !defined( __CYGWIN__ ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+#define HAVE_QCOW_TEST_RUN_MAIN		1
+
+int qcow_test_run_main(
+     int (*main_function)( int argc, char * const argv[] ),
+     char * const argv[],
+     const char *output_filename,
+     char *output,
+     size_t output_size );
+
+int qcow_test_write_tools_image(
+     const char *filename,
+     const char *backing_filename );
+
+#endif /* !defined( WINAPI ) && !defined( __CYGWIN__ ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
 #if defined( __cplusplus )
 }
 #endif

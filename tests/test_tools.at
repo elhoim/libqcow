@@ -281,7 +281,7 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal])
+  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_qcowinfo tools_qcowmount tools_signal])
 
 RUN_TEST_QCOWTOOL_AND_COMPARE_STDOUT(
   [qcowinfo],
@@ -388,6 +388,84 @@ m4_foreach_w(
     [ignore])
 
   AT_CLEANUP])
+
+dnl Creates a QCOW version 2 image with a media size of 512 bytes, without data
+m4_define([CREATE_SYNTHETIC_IMAGE],
+  [AT_CHECK(
+    [printf 'QFI\373\000\000\000\002\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\011' > image.qcow2 &&
+     printf '\000\000\000\000\000\000\002\000\000\000\000\000\000\000\000\001\000\000\000\000\000\000\002\000' >> image.qcow2 &&
+     dd if=/dev/zero bs=976 count=1 >> image.qcow2 2> /dev/null])])
+
+AT_SETUP([qcowinfo with synthetic image])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+CREATE_SYNTHETIC_IMAGE
+
+AT_CHECK(
+  [ath_fn_run_qcowtools_binary qcowinfo image.qcow2 | grep "Media size" | grep -c "512 bytes"],
+  [0],
+  [1
+],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([qcowmount without mount point])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+CREATE_SYNTHETIC_IMAGE
+
+AT_CHECK(
+  [ath_fn_run_qcowtools_binary qcowmount image.qcow2],
+  [1],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "Missing mount point." stderr],
+  [0],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([qcowmount with unsupported keys])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+CREATE_SYNTHETIC_IMAGE
+
+AT_CHECK(
+  [ath_fn_run_qcowtools_binary qcowmount -k 00 image.qcow2 missing_mount_point],
+  [1],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "Unable to set keys." stderr],
+  [0],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([qcowmount with missing mount point directory])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+CREATE_SYNTHETIC_IMAGE
+
+AT_CHECK(
+  [ath_fn_run_qcowtools_binary qcowmount -k 30313233343536373839616263646566 -p password -X ro image.qcow2 missing_mount_point > /dev/null 2> /dev/null],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
 
 RUN_TEST_QCOWTOOL_ONLY_STATUS(
   [qcowinfo],

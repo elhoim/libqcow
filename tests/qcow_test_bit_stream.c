@@ -941,6 +941,86 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libqcow_bit_stream_get_value function with a value that spans the bit buffer
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_bit_stream_get_value_unaligned(
+     void )
+{
+	uint8_t data[ 5 ]                = {
+		0x01, 0x02, 0x03, 0x04, 0x05 };
+
+	libcerror_error_t *error         = NULL;
+	libqcow_bit_stream_t *bit_stream = NULL;
+	uint32_t value_32bit             = 0;
+	int result                       = 0;
+
+	result = libqcow_bit_stream_initialize(
+	          &bit_stream,
+	          data,
+	          5,
+	          0,
+	          LIBQCOW_BIT_STREAM_STORAGE_TYPE_BYTE_FRONT_TO_BACK,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_bit_stream_get_value(
+	          bit_stream,
+	          1,
+	          &value_32bit,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_bit_stream_get_value(
+	          bit_stream,
+	          32,
+	          &value_32bit,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	QCOW_TEST_ASSERT_EQUAL_UINT32(
+	 "value_32bit",
+	 value_32bit,
+	 (uint32_t) 0x02040608UL );
+
+	result = libqcow_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libqcow_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 
 /* The main program
@@ -979,6 +1059,10 @@ int main(
 	QCOW_TEST_RUN(
 	 "libqcow_bit_stream_get_value",
 	 qcow_test_bit_stream_get_value );
+
+	QCOW_TEST_RUN(
+	 "libqcow_bit_stream_get_value_unaligned",
+	 qcow_test_bit_stream_get_value_unaligned );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 

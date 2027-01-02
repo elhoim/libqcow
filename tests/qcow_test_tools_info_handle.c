@@ -32,9 +32,11 @@
 #include <stdlib.h>
 #endif
 
+#include "qcow_test_function_hooks.h"
 #include "qcow_test_libcerror.h"
 #include "qcow_test_macros.h"
 #include "qcow_test_memory.h"
+#include "qcow_test_rwlock.h"
 #include "qcow_test_unused.h"
 
 #include "../qcowtools/info_handle.h"
@@ -804,6 +806,383 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the info_handle functions with invalid values and failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_info_handle_failing_functions(
+     void )
+{
+	/* A zero filled block of memory used as a file without an IO handle
+	 */
+	uint64_t file_data[ 128 ];
+
+	libcerror_error_t *error   = NULL;
+	FILE *output_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libqcow_file_t *input_file = NULL;
+	int result                 = 0;
+
+#if defined( HAVE_QCOW_TEST_MEMORY )
+	int *attempts_before_fail  = NULL;
+	int function_index         = 0;
+	int number_of_functions    = 1;
+	int test_number            = 0;
+#endif
+
+	if( memory_set(
+	     file_data,
+	     0,
+	     sizeof( file_data ) ) == NULL )
+	{
+		goto on_error;
+	}
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	input_file              = info_handle->input_file;
+	info_handle->input_file = (libqcow_file_t *) file_data;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	info_handle->input_file = input_file;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_QCOW_TEST_MEMORY )
+
+	output_stream = file_stream_open(
+	                 "qcow_test_tools_info_handle_output.txt",
+	                 "w" );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "output_stream",
+	 output_stream );
+
+	result = qcow_test_tools_info_handle_write_synthetic_image(
+	          "qcow_test_tools_info_handle.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          "backing.qcow2",
+	          1 );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_QCOW_TEST_RWLOCK_HOOK )
+	number_of_functions = 3;
+#endif
+
+	for( function_index = 0;
+	     function_index < number_of_functions;
+	     function_index++ )
+	{
+		if( function_index == 0 )
+		{
+			attempts_before_fail = &qcow_test_malloc_attempts_before_fail;
+		}
+#if defined( HAVE_QCOW_TEST_RWLOCK_HOOK )
+		else if( function_index == 1 )
+		{
+			attempts_before_fail = &qcow_test_pthread_rwlock_rdlock_attempts_before_fail;
+		}
+		else
+		{
+			attempts_before_fail = &qcow_test_pthread_rwlock_destroy_attempts_before_fail;
+		}
+#endif
+		/* Fail every call of the function in turn until it is not called again
+		 */
+		for( test_number = 0;
+		     test_number < 64;
+		     test_number++ )
+		{
+			result = info_handle_initialize(
+			          &info_handle,
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			info_handle->notify_stream = output_stream;
+
+			result = info_handle_open_input(
+			          info_handle,
+			          _SYSTEM_STRING( "qcow_test_tools_info_handle.qcow2" ),
+			          &error );
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			*attempts_before_fail = test_number;
+
+			if( function_index == 2 )
+			{
+				result = info_handle_free(
+				          &info_handle,
+				          &error );
+			}
+			else
+			{
+				result = info_handle_file_fprint(
+				          info_handle,
+				          &error );
+			}
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				QCOW_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 64;
+			}
+			/* A failing malloc of the byte size string is not an error
+			 */
+			else if( ( function_index != 0 )
+			      || ( result != 1 ) )
+			{
+				QCOW_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				QCOW_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			if( info_handle != NULL )
+			{
+				result = info_handle_free(
+				          &info_handle,
+				          &error );
+
+				QCOW_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+	}
+	result = file_stream_close(
+	          output_stream );
+
+	output_stream = NULL;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "qcow_test_tools_info_handle_output.txt" );
+	remove(
+	 "qcow_test_tools_info_handle.qcow2" );
+
+#endif /* defined( HAVE_QCOW_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+#if defined( HAVE_QCOW_TEST_MEMORY )
+	qcow_test_malloc_attempts_before_fail = -1;
+
+#if defined( HAVE_QCOW_TEST_RWLOCK_HOOK )
+	qcow_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	qcow_test_pthread_rwlock_rdlock_attempts_before_fail  = -1;
+#endif
+#endif
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( output_stream != NULL )
+	{
+		file_stream_close(
+		 output_stream );
+	}
+	return( 0 );
+}
+
+#if defined( QCOW_TEST_FUNCTION_HOOKS )
+
+/* Tests info_handle_file_fprint when the media size string cannot be created
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_tools_info_handle_file_fprint_failing_localeconv(
+     void )
+{
+	char output[ 1024 ];
+
+	libcerror_error_t *error   = NULL;
+	FILE *output_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	size_t read_count          = 0;
+	int result                 = 0;
+
+	result = qcow_test_tools_info_handle_write_synthetic_image(
+	          "qcow_test_tools_info_handle.qcow2",
+	          LIBQCOW_ENCRYPTION_METHOD_NONE,
+	          NULL,
+	          0 );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "qcow_test_tools_info_handle.qcow2" ),
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	output_stream = file_stream_open(
+	                 "qcow_test_tools_info_handle_output.txt",
+	                 "w+" );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "output_stream",
+	 output_stream );
+
+	info_handle->notify_stream = output_stream;
+
+	qcow_test_localeconv_attempts_before_fail = 0;
+
+	result = info_handle_file_fprint(
+	          info_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "attempts_before_fail",
+	 qcow_test_localeconv_attempts_before_fail,
+	 -1 );
+
+	rewind(
+	 output_stream );
+
+	read_count = file_stream_read(
+	              output_stream,
+	              output,
+	              1023 );
+
+	output[ read_count ] = 0;
+
+	/* The media size is printed in bytes only
+	 */
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "media_size",
+	 narrow_string_search_string(
+	  output,
+	  "Media size\t\t: 512 bytes\n",
+	  read_count ) );
+
+	file_stream_close(
+	 output_stream );
+
+	output_stream = NULL;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "qcow_test_tools_info_handle_output.txt" );
+	remove(
+	 "qcow_test_tools_info_handle.qcow2" );
+
+	return( 1 );
+
+on_error:
+	qcow_test_localeconv_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( output_stream != NULL )
+	{
+		file_stream_close(
+		 output_stream );
+	}
+	return( 0 );
+}
+
+#endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -834,6 +1213,18 @@ int main(
 	QCOW_TEST_RUN(
 	 "info_handle_open_close_fprint",
 	 qcow_test_tools_info_handle_open_close_fprint );
+
+	QCOW_TEST_RUN(
+	 "info_handle_failing_functions",
+	 qcow_test_tools_info_handle_failing_functions );
+
+#if defined( QCOW_TEST_FUNCTION_HOOKS )
+
+	QCOW_TEST_RUN(
+	 "info_handle_file_fprint_failing_localeconv",
+	 qcow_test_tools_info_handle_file_fprint_failing_localeconv );
+
+#endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

@@ -51,11 +51,23 @@ extern "C" {
 
 #if defined( QCOW_TEST_FUNCTION_HOOKS )
 
+extern int qcow_test_bindtextdomain_attempts_before_fail;
+
 extern int qcow_test_fclose_attempts_before_fail;
 
 extern int qcow_test_fprintf_attempts_before_fail;
 
+extern int qcow_test_inflate_attempts_before_fail;
+
+extern int qcow_test_inflateEnd_attempts_before_fail;
+
+extern int qcow_test_localeconv_attempts_before_fail;
+
+extern int qcow_test_setvbuf_attempts_before_fail;
+
 extern int qcow_test_signal_attempts_before_fail;
+
+extern int qcow_test_snprintf_attempts_before_fail;
 
 #endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */
 

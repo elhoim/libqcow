@@ -755,6 +755,257 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the check file signature functions with failures
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_check_file_signature_failures(
+     void )
+{
+	qcow_test_bfio_handle_t io_handle;
+
+	uint8_t signature_data[ 8 ]      = {
+		0x51, 0x46, 0x49, 0xfb, 0x00, 0x00, 0x00, 0x02 };
+
+	const char *filename             = "qcow_test_support_signature.qcow2";
+	FILE *file_stream                = NULL;
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	file_stream = file_stream_open(
+	               filename,
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	result = (int) file_stream_write(
+	                file_stream,
+	                signature_data,
+	                8 );
+
+	file_stream_close(
+	 file_stream );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 8 );
+
+	result = libqcow_check_file_signature(
+	          filename,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_check_file_signature(
+	          "qcow_test_support_nonexistent.qcow2",
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+	result = libqcow_check_file_signature_wide(
+	          L"qcow_test_support_signature.qcow2",
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libqcow_check_file_signature_wide(
+	          L"qcow_test_support_nonexistent.qcow2",
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* Test with a file IO handle that fails to determine if it is open,
+	 * to read and to close
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		io_handle.data          = signature_data;
+		io_handle.data_size     = ( test_number == 1 ) ? 2 : 8;
+		io_handle.offset        = 0;
+		io_handle.is_open       = 0;
+		io_handle.fail_is_open  = ( test_number == 0 ) ? 1 : 0;
+		io_handle.fail_close    = ( test_number == 2 ) ? 1 : 0;
+		io_handle.fail_get_size = 0;
+
+		result = qcow_test_bfio_handle_initialize(
+		          &file_io_handle,
+		          &io_handle,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libqcow_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		QCOW_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		/* libbfio_handle_free determines if the handle is open
+		 */
+		io_handle.fail_is_open = 0;
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#if defined( HAVE_QCOW_TEST_MEMORY )
+
+	/* Fail every malloc in turn until the check succeeds
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		qcow_test_malloc_attempts_before_fail = test_number;
+
+		result = libqcow_check_file_signature(
+		          filename,
+		          &error );
+
+		if( qcow_test_malloc_attempts_before_fail != -1 )
+		{
+			qcow_test_malloc_attempts_before_fail = -1;
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			test_number = 64;
+		}
+		else
+		{
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			QCOW_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		qcow_test_malloc_attempts_before_fail = test_number;
+
+		result = libqcow_check_file_signature_wide(
+		          L"qcow_test_support_signature.qcow2",
+		          &error );
+
+		if( qcow_test_malloc_attempts_before_fail != -1 )
+		{
+			qcow_test_malloc_attempts_before_fail = -1;
+
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			test_number = 64;
+		}
+		else
+		{
+			QCOW_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			QCOW_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+#endif /* defined( HAVE_QCOW_TEST_MEMORY ) */
+
+	remove(
+	 filename );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	remove(
+	 filename );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -838,6 +1089,10 @@ int main(
 	 "libqcow_check_file_signature_file_io_handle",
 	 qcow_test_check_file_signature_file_io_handle,
 	 source );
+
+	QCOW_TEST_RUN(
+	 "libqcow_check_file_signature_failures",
+	 qcow_test_check_file_signature_failures );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 

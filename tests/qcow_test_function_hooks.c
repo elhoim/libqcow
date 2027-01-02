@@ -30,6 +30,18 @@
 #include <stdio.h>
 #endif
 
+#if defined( HAVE_LOCALE_H )
+#include <locale.h>
+#endif
+
+#if defined( ENABLE_NLS ) && defined( HAVE_BINDTEXTDOMAIN )
+#include <libintl.h>
+#endif
+
+#if defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE )
+#include <zlib.h>
+#endif
+
 #if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
 #if !defined( __USE_GNU )
 #define __USE_GNU
@@ -182,5 +194,255 @@ qcow_test_sighandler_t signal(
 }
 
 #endif /* defined( HAVE_SIGNAL_H ) */
+#if defined( HAVE_LOCALE_H )
+
+static struct lconv *(*qcow_test_real_localeconv)( void ) = NULL;
+int qcow_test_localeconv_attempts_before_fail             = -1;
+
+/* Custom localeconv for testing function error cases
+ * Returns the locale conventions or NULL on error
+ */
+struct lconv *localeconv(
+     void )
+{
+	if( qcow_test_real_localeconv == NULL )
+	{
+		qcow_test_real_localeconv = dlsym(
+		                            RTLD_NEXT,
+		                            "localeconv" );
+
+		if( qcow_test_real_localeconv == NULL )
+		{
+			return( NULL );
+		}
+	}
+	if( qcow_test_localeconv_attempts_before_fail == 0 )
+	{
+		qcow_test_localeconv_attempts_before_fail = -1;
+
+		return( NULL );
+	}
+	else if( qcow_test_localeconv_attempts_before_fail > 0 )
+	{
+		qcow_test_localeconv_attempts_before_fail--;
+	}
+	return( qcow_test_real_localeconv() );
+}
+
+#endif /* defined( HAVE_LOCALE_H ) */
+
+static int (*qcow_test_real_setvbuf)( FILE *, char *, int, size_t ) = NULL;
+int qcow_test_setvbuf_attempts_before_fail                          = -1;
+
+/* Custom setvbuf for testing function error cases
+ * Returns 0 on success or EOF on error
+ */
+int setvbuf(
+     FILE *stream,
+     char *buffer,
+     int mode,
+     size_t size )
+{
+	if( qcow_test_real_setvbuf == NULL )
+	{
+		qcow_test_real_setvbuf = dlsym(
+		                         RTLD_NEXT,
+		                         "setvbuf" );
+
+		if( qcow_test_real_setvbuf == NULL )
+		{
+			return( EOF );
+		}
+	}
+	if( qcow_test_setvbuf_attempts_before_fail == 0 )
+	{
+		qcow_test_setvbuf_attempts_before_fail = -1;
+
+		return( EOF );
+	}
+	else if( qcow_test_setvbuf_attempts_before_fail > 0 )
+	{
+		qcow_test_setvbuf_attempts_before_fail--;
+	}
+	return( qcow_test_real_setvbuf(
+	         stream,
+	         buffer,
+	         mode,
+	         size ) );
+}
+
+#if defined( ENABLE_NLS ) && defined( HAVE_BINDTEXTDOMAIN )
+
+static char *(*qcow_test_real_bindtextdomain)( const char *, const char * ) = NULL;
+int qcow_test_bindtextdomain_attempts_before_fail                           = -1;
+
+/* Custom bindtextdomain for testing function error cases
+ * Returns the directory of the message catalog or NULL on error
+ */
+char *bindtextdomain(
+     const char *domain_name,
+     const char *directory_name )
+{
+	if( qcow_test_real_bindtextdomain == NULL )
+	{
+		qcow_test_real_bindtextdomain = dlsym(
+		                                RTLD_NEXT,
+		                                "bindtextdomain" );
+
+		if( qcow_test_real_bindtextdomain == NULL )
+		{
+			return( NULL );
+		}
+	}
+	if( qcow_test_bindtextdomain_attempts_before_fail == 0 )
+	{
+		qcow_test_bindtextdomain_attempts_before_fail = -1;
+
+		return( NULL );
+	}
+	else if( qcow_test_bindtextdomain_attempts_before_fail > 0 )
+	{
+		qcow_test_bindtextdomain_attempts_before_fail--;
+	}
+	return( qcow_test_real_bindtextdomain(
+	         domain_name,
+	         directory_name ) );
+}
+
+#endif /* defined( ENABLE_NLS ) && defined( HAVE_BINDTEXTDOMAIN ) */
+
+#if defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE )
+
+static int (*qcow_test_real_inflate)( z_streamp, int ) = NULL;
+int qcow_test_inflate_attempts_before_fail             = -1;
+
+/* Custom inflate for testing function error cases
+ * Returns the zlib result or Z_STREAM_ERROR on error
+ */
+int inflate(
+     z_streamp stream,
+     int flush )
+{
+	if( qcow_test_real_inflate == NULL )
+	{
+		qcow_test_real_inflate = dlsym(
+		                         RTLD_NEXT,
+		                         "inflate" );
+
+		if( qcow_test_real_inflate == NULL )
+		{
+			return( Z_STREAM_ERROR );
+		}
+	}
+	if( qcow_test_inflate_attempts_before_fail == 0 )
+	{
+		qcow_test_inflate_attempts_before_fail = -1;
+
+		return( Z_STREAM_ERROR );
+	}
+	else if( qcow_test_inflate_attempts_before_fail > 0 )
+	{
+		qcow_test_inflate_attempts_before_fail--;
+	}
+	return( qcow_test_real_inflate(
+	         stream,
+	         flush ) );
+}
+
+static int (*qcow_test_real_inflateEnd)( z_streamp ) = NULL;
+int qcow_test_inflateEnd_attempts_before_fail        = -1;
+
+/* Custom inflateEnd for testing function error cases
+ * The stream is also cleaned up when an error is returned
+ * Returns the zlib result or Z_STREAM_ERROR on error
+ */
+int inflateEnd(
+     z_streamp stream )
+{
+	int result = 0;
+
+	if( qcow_test_real_inflateEnd == NULL )
+	{
+		qcow_test_real_inflateEnd = dlsym(
+		                             RTLD_NEXT,
+		                             "inflateEnd" );
+
+		if( qcow_test_real_inflateEnd == NULL )
+		{
+			return( Z_STREAM_ERROR );
+		}
+	}
+	result = qcow_test_real_inflateEnd(
+	          stream );
+
+	if( qcow_test_inflateEnd_attempts_before_fail == 0 )
+	{
+		qcow_test_inflateEnd_attempts_before_fail = -1;
+
+		return( Z_STREAM_ERROR );
+	}
+	else if( qcow_test_inflateEnd_attempts_before_fail > 0 )
+	{
+		qcow_test_inflateEnd_attempts_before_fail--;
+	}
+	return( result );
+}
+
+#endif /* defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) */
+
+static int (*qcow_test_real_vsnprintf)( char *, size_t, const char *, va_list ) = NULL;
+int qcow_test_snprintf_attempts_before_fail                                     = -1;
+
+/* Custom snprintf for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns the number of characters printed or -1 on error
+ */
+int snprintf(
+     char *string,
+     size_t size,
+     const char *format,
+     ... )
+{
+	va_list argument_list;
+
+	int result = 0;
+
+	if( qcow_test_real_vsnprintf == NULL )
+	{
+		qcow_test_real_vsnprintf = dlsym(
+		                            RTLD_NEXT,
+		                            "vsnprintf" );
+
+		if( qcow_test_real_vsnprintf == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( qcow_test_snprintf_attempts_before_fail == 0 )
+	{
+		qcow_test_snprintf_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( qcow_test_snprintf_attempts_before_fail > 0 )
+	{
+		qcow_test_snprintf_attempts_before_fail--;
+	}
+	va_start(
+	 argument_list,
+	 format );
+
+	result = qcow_test_real_vsnprintf(
+	          string,
+	          size,
+	          format,
+	          argument_list );
+
+	va_end(
+	 argument_list );
+
+	return( result );
+}
+
 #endif /* defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) */
 #endif /* defined( QCOW_TEST_FUNCTION_HOOKS ) */

@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
@@ -30,10 +31,16 @@
 #include <stdlib.h>
 #endif
 
+#if defined( HAVE_UNISTD_H )
+#include <unistd.h>
+#endif
+
+#include "qcow_test_functions.h"
 #include "qcow_test_libbfio.h"
 #include "qcow_test_libcerror.h"
 #include "qcow_test_libclocale.h"
 #include "qcow_test_libuna.h"
+#include "qcow_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -559,4 +566,339 @@ int qcow_test_close_file_io_handle(
 	}
 	return( result );
 }
+
+/* Opens the IO handle
+ * Returns 1 if successful
+ */
+int qcow_test_bfio_handle_open(
+     qcow_test_bfio_handle_t *io_handle,
+     int access_flags QCOW_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error QCOW_TEST_ATTRIBUTE_UNUSED )
+{
+	QCOW_TEST_UNREFERENCED_PARAMETER( access_flags )
+	QCOW_TEST_UNREFERENCED_PARAMETER( error )
+
+	io_handle->is_open = 1;
+
+	return( 1 );
+}
+
+/* Closes the IO handle
+ * Returns 0 if successful or -1 on error
+ */
+int qcow_test_bfio_handle_close(
+     qcow_test_bfio_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	io_handle->is_open = 0;
+
+	if( io_handle->fail_close != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+		 "qcow_test_bfio_handle_close: unable to close." );
+
+		return( -1 );
+	}
+	return( 0 );
+}
+
+/* Reads from the IO handle
+ * Returns the number of bytes read
+ */
+ssize_t qcow_test_bfio_handle_read(
+         qcow_test_bfio_handle_t *io_handle,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error QCOW_TEST_ATTRIBUTE_UNUSED )
+{
+	size_t read_size = 0;
+
+	QCOW_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( (size64_t) io_handle->offset < io_handle->data_size )
+	{
+		read_size = (size_t) ( io_handle->data_size - io_handle->offset );
+	}
+	if( read_size > size )
+	{
+		read_size = size;
+	}
+	if( read_size > 0 )
+	{
+		if( memory_copy(
+		     buffer,
+		     &( io_handle->data[ io_handle->offset ] ),
+		     read_size ) == NULL )
+		{
+			return( -1 );
+		}
+		io_handle->offset += read_size;
+	}
+	return( (ssize_t) read_size );
+}
+
+/* Seeks an offset in the IO handle
+ * Returns the offset
+ */
+off64_t qcow_test_bfio_handle_seek_offset(
+         qcow_test_bfio_handle_t *io_handle,
+         off64_t offset,
+         int whence QCOW_TEST_ATTRIBUTE_UNUSED,
+         libcerror_error_t **error QCOW_TEST_ATTRIBUTE_UNUSED )
+{
+	QCOW_TEST_UNREFERENCED_PARAMETER( whence )
+	QCOW_TEST_UNREFERENCED_PARAMETER( error )
+
+	io_handle->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if the IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+int qcow_test_bfio_handle_is_open(
+     qcow_test_bfio_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	if( io_handle->fail_is_open != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_GENERIC,
+		 "qcow_test_bfio_handle_is_open: unable to determine if open." );
+
+		return( -1 );
+	}
+	return( io_handle->is_open );
+}
+
+/* Retrieves the size of the IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int qcow_test_bfio_handle_get_size(
+     qcow_test_bfio_handle_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error )
+{
+	if( io_handle->fail_get_size != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_GENERIC,
+		 "qcow_test_bfio_handle_get_size: unable to retrieve size." );
+
+		return( -1 );
+	}
+	*size = io_handle->data_size;
+
+	return( 1 );
+}
+
+/* Creates a file IO handle that can fail
+ * Returns 1 if successful or -1 on error
+ */
+int qcow_test_bfio_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     qcow_test_bfio_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_initialize(
+	         file_io_handle,
+	         (intptr_t *) io_handle,
+	         NULL,
+	         NULL,
+	         (int (*)(intptr_t *, int, libcerror_error_t **)) &qcow_test_bfio_handle_open,
+	         (int (*)(intptr_t *, libcerror_error_t **)) &qcow_test_bfio_handle_close,
+	         (ssize_t (*)(intptr_t *, uint8_t *, size_t, libcerror_error_t **)) &qcow_test_bfio_handle_read,
+	         NULL,
+	         (off64_t (*)(intptr_t *, off64_t, int, libcerror_error_t **)) &qcow_test_bfio_handle_seek_offset,
+	         (int (*)(intptr_t *, libcerror_error_t **)) &qcow_test_bfio_handle_is_open,
+	         (int (*)(intptr_t *, libcerror_error_t **)) &qcow_test_bfio_handle_is_open,
+	         (int (*)(intptr_t *, size64_t *, libcerror_error_t **)) &qcow_test_bfio_handle_get_size,
+	         LIBBFIO_FLAG_IO_HANDLE_NON_MANAGED,
+	         error ) );
+}
+
+#if defined( HAVE_QCOW_TEST_RUN_MAIN )
+
+/* Runs the main function of a tool with stdout and stderr redirected to a file
+ * The output is returned in a string and the file is removed
+ * Returns the exit status of the main function or -1 on error
+ */
+int qcow_test_run_main(
+     int (*main_function)( int argc, char * const argv[] ),
+     char * const argv[],
+     const char *output_filename,
+     char *output,
+     size_t output_size )
+{
+	FILE *output_stream = NULL;
+	size_t read_count   = 0;
+	int argc            = 0;
+	int result          = -1;
+	int stderr_copy     = -1;
+	int stdout_copy     = -1;
+
+	while( argv[ argc ] != NULL )
+	{
+		argc++;
+	}
+	output_stream = file_stream_open(
+	                 output_filename,
+	                 "w+" );
+
+	if( output_stream == NULL )
+	{
+		return( -1 );
+	}
+	fflush(
+	 stdout );
+	fflush(
+	 stderr );
+
+	stdout_copy = dup(
+	               1 );
+	stderr_copy = dup(
+	               2 );
+
+	if( ( stdout_copy != -1 )
+	 && ( stderr_copy != -1 )
+	 && ( dup2(
+	       fileno(
+	        output_stream ),
+	       1 ) != -1 )
+	 && ( dup2(
+	       fileno(
+	        output_stream ),
+	       2 ) != -1 ) )
+	{
+		/* Make getopt parse the arguments from the start
+		 */
+		optind = 1;
+
+		result = main_function(
+		          argc,
+		          argv );
+
+		fflush(
+		 stdout );
+		fflush(
+		 stderr );
+	}
+	if( stdout_copy != -1 )
+	{
+		dup2(
+		 stdout_copy,
+		 1 );
+		close(
+		 stdout_copy );
+	}
+	if( stderr_copy != -1 )
+	{
+		dup2(
+		 stderr_copy,
+		 2 );
+		close(
+		 stderr_copy );
+	}
+	rewind(
+	 output_stream );
+
+	read_count = file_stream_read(
+	              output_stream,
+	              output,
+	              output_size - 1 );
+
+	output[ read_count ] = 0;
+
+	file_stream_close(
+	 output_stream );
+
+	remove(
+	 output_filename );
+
+	return( result );
+}
+
+/* Writes a QCOW version 2 image with a media size of 512 bytes, without data
+ * Returns 1 if successful or -1 on error
+ */
+int qcow_test_write_tools_image(
+     const char *filename,
+     const char *backing_filename )
+{
+	uint8_t image_data[ 1536 ];
+
+	FILE *file_stream              = NULL;
+	size_t backing_filename_length = 0;
+	size_t write_count             = 0;
+
+	if( memory_set(
+	     image_data,
+	     0,
+	     1536 ) == NULL )
+	{
+		return( -1 );
+	}
+	image_data[ 0 ]  = 'Q';
+	image_data[ 1 ]  = 'F';
+	image_data[ 2 ]  = 'I';
+	image_data[ 3 ]  = 0xfb;
+	image_data[ 7 ]  = 2;
+	image_data[ 23 ] = 9;
+
+	/* The media size, number of level 1 table references and level 1 table offset
+	 */
+	image_data[ 30 ] = 2;
+	image_data[ 39 ] = 1;
+	image_data[ 46 ] = 2;
+
+	if( backing_filename != NULL )
+	{
+		backing_filename_length = narrow_string_length(
+		                           backing_filename );
+
+		image_data[ 15 ] = 128;
+		image_data[ 19 ] = (uint8_t) backing_filename_length;
+
+		if( memory_copy(
+		     &( image_data[ 128 ] ),
+		     backing_filename,
+		     backing_filename_length ) == NULL )
+		{
+			return( -1 );
+		}
+	}
+	file_stream = file_stream_open(
+	               filename,
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	if( file_stream == NULL )
+	{
+		return( -1 );
+	}
+	write_count = file_stream_write(
+	               file_stream,
+	               image_data,
+	               1536 );
+
+	if( file_stream_close(
+	     file_stream ) != 0 )
+	{
+		return( -1 );
+	}
+	if( write_count != 1536 )
+	{
+		return( -1 );
+	}
+	return( 1 );
+}
+
+#endif /* defined( HAVE_QCOW_TEST_RUN_MAIN ) */
 

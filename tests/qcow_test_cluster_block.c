@@ -514,6 +514,108 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the cluster block functions with missing data and a failing memset
+ * Returns 1 if successful or 0 if not
+ */
+int qcow_test_cluster_block_invalid_data(
+     void )
+{
+	libcerror_error_t *error               = NULL;
+	libqcow_cluster_block_t *cluster_block = NULL;
+	uint8_t *data                          = NULL;
+	int result                             = 0;
+
+	result = libqcow_cluster_block_initialize(
+	          &cluster_block,
+	          512,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	data                = cluster_block->data;
+	cluster_block->data = NULL;
+
+	result = libqcow_cluster_block_read(
+	          cluster_block,
+	          NULL,
+	          0,
+	          &error );
+
+	cluster_block->data = data;
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_QCOW_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	qcow_test_memset_attempts_before_fail = 0;
+
+	result = libqcow_cluster_block_free(
+	          &cluster_block,
+	          &error );
+
+	if( qcow_test_memset_attempts_before_fail != -1 )
+	{
+		qcow_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		QCOW_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		QCOW_TEST_ASSERT_IS_NULL(
+		 "cluster_block",
+		 cluster_block );
+
+		QCOW_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_QCOW_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	result = libqcow_cluster_block_free(
+	          &cluster_block,
+	          &error );
+
+	QCOW_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( cluster_block != NULL )
+	{
+		libqcow_cluster_block_free(
+		 &cluster_block,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 
 /* The main program
@@ -544,6 +646,10 @@ int main(
 	QCOW_TEST_RUN(
 	 "libqcow_cluster_block_read",
 	 qcow_test_cluster_block_read );
+
+	QCOW_TEST_RUN(
+	 "libqcow_cluster_block_invalid_data",
+	 qcow_test_cluster_block_invalid_data );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBQCOW_DLL_IMPORT ) */
 
