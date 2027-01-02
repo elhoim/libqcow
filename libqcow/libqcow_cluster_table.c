@@ -30,7 +30,7 @@
 #include "libqcow_libcnotify.h"
 
 /* Creates a cluster table
- * Make sure the value cluste_table is referencing, is set to NULL
+ * Make sure the value cluster_table is referencing, is set to NULL
  * Returns 1 if successful or -1 on error
  */
 int libqcow_cluster_table_initialize(
@@ -87,7 +87,12 @@ int libqcow_cluster_table_initialize(
 		 "%s: unable to clear cluster table.",
 		 function );
 
-		goto on_error;
+		memory_free(
+		 *cluster_table );
+
+		*cluster_table = NULL;
+
+		return( -1 );
 	}
 	return( 1 );
 
