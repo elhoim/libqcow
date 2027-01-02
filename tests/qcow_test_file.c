@@ -5957,12 +5957,13 @@ int qcow_test_file_synthetic_images(
 	 0 );
 
 	/* -------------------------------------------------------------------------
-	 * Test 4: Synthetic QCOW v3 image (with sparse flag bit) + error cases
+	 * Test 4: Synthetic QCOW v3 image (with sparse flag bit and compressed cluster at
+	 * an odd offset) + error cases
 	 * ------------------------------------------------------------------------- */
 	memset_result = memory_set(
 	                 image_data,
 	                 0,
-	                 2048 );
+	                 sizeof( image_data ) );
 
 	QCOW_TEST_ASSERT_IS_NOT_NULL(
 	 "memset_result",
@@ -5979,7 +5980,7 @@ int qcow_test_file_synthetic_images(
 	 9 );
 	byte_stream_copy_from_uint64_big_endian(
 	 &( image_data[ 24 ] ),
-	 (uint64_t) 1024 );
+	 (uint64_t) 1536 );
 	byte_stream_copy_from_uint32_big_endian(
 	 &( image_data[ 36 ] ),
 	 1 );
@@ -5999,6 +6000,12 @@ int qcow_test_file_synthetic_images(
 	 &( image_data[ 1032 ] ),
 	 (uint64_t) 1 );
 
+	/* L2[ 2 ] -> compressed cluster at offset 2049 (1 sector)
+	 */
+	byte_stream_copy_from_uint64_big_endian(
+	 &( image_data[ 1040 ] ),
+	 ( (uint64_t) 1ULL << 62 ) | 2049 );
+
 	memset_result = memory_set(
 	                 &( image_data[ 1536 ] ),
 	                 0x44,
@@ -6007,10 +6014,20 @@ int qcow_test_file_synthetic_images(
 	QCOW_TEST_ASSERT_IS_NOT_NULL(
 	 "memset_result",
 	 memset_result );
+
+	memcpy_result = memory_copy(
+	                 &( image_data[ 2049 ] ),
+	                 compressed_data,
+	                 sizeof( compressed_data ) );
+
+	QCOW_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
 	result = qcow_test_open_file_io_handle(
 	          &file_io_handle,
 	          image_data,
-	          2048,
+	          sizeof( image_data ),
 	          &error );
 
 	QCOW_TEST_ASSERT_EQUAL_INT(
@@ -6071,6 +6088,23 @@ int qcow_test_file_synthetic_images(
 	 "read_buffer[ 0 ]",
 	 read_buffer[ 0 ],
 	 0x00 );
+
+	read_count = libqcow_file_read_buffer_at_offset(
+	              file,
+	              read_buffer,
+	              512,
+	              1024,
+	              &error );
+
+	QCOW_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 512 );
+
+	QCOW_TEST_ASSERT_EQUAL_UINT8(
+	 "read_buffer[ 0 ]",
+	 read_buffer[ 0 ],
+	 'A' );
 
 	result = libqcow_file_close(
 	          file,
